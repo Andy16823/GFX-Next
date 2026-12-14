@@ -15,7 +15,7 @@ namespace LibGFX.Core.GameElements
     /// <summary>
     /// Represents a mesh instancer that can render multiple instances of a mesh with a material.
     /// </summary>
-    public class MeshInstancer : GameElement, ICascadedShadowCaster
+    public class MeshInstancer : GameElement, ICascadedShadowCaster, IPointLight3DShadowCaster
     {
         /// <summary>
         /// The shader used for rendering the mesh instances.
@@ -145,6 +145,20 @@ namespace LibGFX.Core.GameElements
                 var shader = renderer.GetRenderShader<DepthInstancedShader3D>();
                 using (shader.Begin(renderer))
                 {
+                    renderer.DrawInstances(InstanceContainer);
+                }
+            }
+        }
+
+        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, PointLightFace face)
+        {
+            if (this.Visible)
+            {
+                var shader = renderer.GetRenderShader<InstancedPointLightShadowShader>();
+                using (shader.Begin(renderer))
+                {
+                    renderer.PrepareShader("lightPos", pointLight.Position);
+                    renderer.PrepareShader("farPlane", pointLight.FarPlane);
                     renderer.DrawInstances(InstanceContainer);
                 }
             }
