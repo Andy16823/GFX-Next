@@ -15,7 +15,7 @@ namespace LibGFX.Core.GameElements
     /// <summary>
     /// Represents a mesh instancer that can render multiple instances of a mesh with a material.
     /// </summary>
-    public class MeshInstancer : GameElement
+    public class MeshInstancer : GameElement, ICascadedShadowCaster
     {
         /// <summary>
         /// The shader used for rendering the mesh instances.
@@ -138,11 +138,10 @@ namespace LibGFX.Core.GameElements
             }
         }
 
-        public override void RenderShadow(BaseScene scene, Viewport viewport, IRenderDevice renderer)
+        public void RenderCascadedShadows(IRenderDevice renderer, Viewport viewport, DirectionalLight3D directionalLight)
         {
-            if(this.Visible)
+            if (this.Visible)
             {
-                base.RenderShadow(scene, viewport, renderer);
                 var shader = renderer.GetRenderShader<DepthInstancedShader3D>();
                 using (shader.Begin(renderer))
                 {

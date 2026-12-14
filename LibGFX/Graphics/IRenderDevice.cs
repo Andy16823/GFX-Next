@@ -43,6 +43,8 @@ namespace LibGFX.Graphics
         void BindRenderTarget(IRenderTarget renderTarget); 
         void UnbindRenderTarget();
         void BindRenderTarget(int framebuffer, bool force = false);
+        void SetRenderTargetDepthLayer(IRenderTarget renderTarget, int textureId, int layer);
+        void SetRederTargetColorLayer(IRenderTarget renderTarget, int textureId, int layer);
         int GetCurrentRenderTargetID();
         int GetFramebufferIndex();
         void BuildRenderShader(RenderShader shaderProgram);
@@ -70,7 +72,6 @@ namespace LibGFX.Graphics
         void CreateRenderTarget(IRenderTarget renderTarget);
         void ResizeRenderTarget(IRenderTarget renderTarget, int width, int height);
         void BlitRenderTarget(MSAARenderTarget2D source);
-        byte[] ReadPixels(IRenderTarget renderTarget);
         void DisposeRenderTarget(IRenderTarget renderTarget);
         void LoadTexture(Texture texture);
         void LoadTexture(Texture texture, TextureParameters textureOptions);
@@ -157,6 +158,7 @@ namespace LibGFX.Graphics
         void PrepareShader(String uniformName, bool transpose, Matrix4[] matrices);
         void PrepareShader(String location, int textureUnit, int value);
         void PrepareShaderArrayTexture(String location, int textureUnit, int value);
+        void PrepareShaderCubemapArrayTexture(String location, int textureUnit, int value);
         void PrepareShader(String location, int textureUnit, Texture texture);
         void PrepareShader(String location, int textureUnit, Cubemap cubemap);
         int GetError();

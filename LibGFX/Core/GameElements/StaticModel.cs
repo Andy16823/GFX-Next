@@ -1,22 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using LibGFX.Graphics;
+﻿using LibGFX.Graphics;
+using LibGFX.Graphics.Lights;
 using LibGFX.Graphics.Shader;
 using LibGFX.Math;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace LibGFX.Core.GameElements
 {
     /// <summary>
     /// Static model game element
     /// </summary>
-    public class StaticModel : GameElement
+    public class StaticModel : GameElement, IPointLight3DShadowCaster, ICascadedShadowCaster
     {
         /// <summary>
         /// Shader used for rendering the static model. If not set, the default shader will be used.
@@ -125,18 +126,10 @@ namespace LibGFX.Core.GameElements
             }
         }
 
-        /// <summary>
-        /// Renders the static model for shadow mapping
-        /// </summary>
-        /// <param name="scene"></param>
-        /// <param name="viewport"></param>
-        /// <param name="renderer"></param>
-        public override void RenderShadow(BaseScene scene, Viewport viewport, IRenderDevice renderer)
+        public void RenderCascadedShadows(IRenderDevice renderer, Viewport viewport, DirectionalLight3D directionalLight)
         {
-            if(this.Visible) {
-                // Call base render shadow method
-                base.RenderShadow(scene, viewport, renderer);
-
+            if (this.Visible)
+            {
                 // Get world transform
                 var transform = this.GetWorldTransform();
 
@@ -147,8 +140,27 @@ namespace LibGFX.Core.GameElements
                     foreach (var meshMaterialPair in _model.Meshes)
                     {
                         renderer.DrawMesh(transform, meshMaterialPair.Mesh);
-                        scene.RenderStats.IncrementDrawCalls();
                     }
+                }
+            }
+        }
+
+        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, PointLightFace face)
+        {
+            var shader = renderer.GetRenderShader<PointLightShadowShader>();
+            if (shader == null)
+            {
+                throw new Exception("PointLightShadowShader not found in renderer.");
+            }
+
+            var transform = this.GetWorldTransform();
+            using (shader.Begin(renderer))
+            {
+                renderer.PrepareShader("lightPos", pointLight.Position);
+                renderer.PrepareShader("farPlane", pointLight.FarPlane);
+                foreach (var meshMaterialPair in _model.Meshes)
+                {
+                    renderer.DrawMesh(transform, meshMaterialPair.Mesh);
                 }
             }
         }

@@ -21,7 +21,7 @@ namespace LibGFX.Core.GameElements
     /// <summary>
     /// Represents a primitive game element that can be rendered with a material and shader.
     /// </summary>
-    public class Primitive : GameElement
+    public class Primitive : GameElement, IPointLight3DShadowCaster, ICascadedShadowCaster
     {
         /// <summary>
         /// Shader used for rendering the primitive. If not set, the default shader will be used.
@@ -109,25 +109,32 @@ namespace LibGFX.Core.GameElements
             }
         }
 
-        /// <summary>
-        /// Render the primitive for shadow mapping purposes.
-        /// </summary>
-        /// <param name="scene"></param>
-        /// <param name="viewport"></param>
-        /// <param name="renderer"></param>
-        public override void RenderShadow(BaseScene scene, Viewport viewport, IRenderDevice renderer)
+        public void RenderCascadedShadows(IRenderDevice renderer, Viewport viewport, DirectionalLight3D directionalLight)
         {
             if (this.Visible)
             {
-                base.RenderShadow(scene, viewport, renderer);
-
                 // Use the depth mesh shader for shadow rendering
                 var shader = renderer.GetRenderShader<DepthMeshShader>();
                 using (shader.Begin(renderer))
                 {
                     renderer.DrawMesh(Transform, Mesh);
-                    scene.RenderStats.IncrementDrawCalls();
                 }
+            }
+        }
+
+        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, PointLightFace face)
+        {
+            var shader = renderer.GetRenderShader<PointLightShadowShader>();
+            if (shader == null)
+            {
+                throw new Exception("PointLightShadowShader not found in renderer.");
+            }
+
+            using (shader.Begin(renderer))
+            {
+                renderer.PrepareShader("lightPos", pointLight.Position);
+                renderer.PrepareShader("farPlane", pointLight.FarPlane);
+                renderer.DrawMesh(Transform, Mesh);
             }
         }
 

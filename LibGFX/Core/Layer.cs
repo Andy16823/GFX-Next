@@ -94,26 +94,6 @@ namespace LibGFX.Core
         }
 
         /// <summary>
-        /// Renders the shadows of the layer
-        /// </summary>
-        /// <param name="scene"></param>
-        /// <param name="viewport"></param>
-        /// <param name="renderer"></param>
-        public void RenderShadows(BaseScene scene, Viewport viewport, IRenderDevice renderer)
-        {
-            if (this.Visible)
-            {
-                this.Elements.ForEach(e =>
-                {
-                    if (e.CastShadows && e.Visible)
-                    {
-                        e.RenderShadow(scene, viewport, renderer);
-                    }
-                });
-            }
-        }
-
-        /// <summary>
         /// Updates the layer
         /// </summary>
         /// <param name="scene"></param>

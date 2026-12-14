@@ -77,6 +77,7 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             RegisterRenderShader("AABBShader", new AABBShader());
             RegisterRenderShader("InfiniteGridShader", new InfiniteGridShader());
             RegisterRenderShader("InstancedShader3DArray", new InstancedShader3DArray());
+            RegisterRenderShader("PointLightShadowShader", new PointLightShadowShader());
             foreach (RenderShader program in _programs.Values)
             {
                 program.Init(this);
@@ -273,6 +274,16 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             }
             GL.BindFramebuffer(FramebufferTarget.Framebuffer, framebuffer);
             _currentFramebuffer = framebuffer;
+        }
+
+        public void SetRenderTargetDepthLayer(IRenderTarget renderTarget, int textureId, int layer)
+        {
+            GL.FramebufferTextureLayer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, textureId, 0, layer);
+        }
+
+        public void SetRederTargetColorLayer(IRenderTarget renderTarget, int textureId, int layer)
+        {
+            GL.FramebufferTextureLayer(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, textureId, 0, layer);
         }
 
         public void UnbindRenderTarget()
@@ -660,6 +671,9 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                 case DepthOnlyRenderTarget depthRT:
                     CreateRenderTarget(depthRT);
                     break;
+                case PointLight3DShadowMap pointLightShadowMap:
+                    CreateRenderTarget(pointLightShadowMap);
+                    break;
                 default:
                     throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported.");
             }
@@ -802,6 +816,44 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.BindTexture(TextureTarget.Texture2D, 0);
         }
 
+        public void CreateRenderTarget(PointLight3DShadowMap renderTarget)
+        {
+            var textureId = GL.GenTexture();
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, textureId);
+            GL.TexImage3D(
+                TextureTarget.TextureCubeMapArray, 
+                0, 
+                PixelInternalFormat.DepthComponent, 
+                renderTarget.Size.X,
+                renderTarget.Size.Y,
+                renderTarget.MaxLights * 6,
+                0,
+                PixelFormat.DepthComponent,
+                PixelType.Float,
+                IntPtr.Zero);
+
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
+
+            var framebufferId = GL.GenFramebuffer();
+            this.BindRenderTarget(framebufferId);
+            GL.FramebufferTexture(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, textureId, 0);
+            GL.DrawBuffer(DrawBufferMode.None);
+            GL.ReadBuffer(ReadBufferMode.None);
+
+            if (GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete)
+            {
+                throw new Exception("Failed to create framebuffer for point light 3D shadow map.");
+            }
+            this.BindRenderTarget(0);
+
+            renderTarget.TextureId = textureId;
+            renderTarget.FramebufferId = framebufferId;
+        }
+
         public void ResizeRenderTarget(IRenderTarget renderTarget, int width, int height)
         {
             switch (renderTarget)
@@ -817,6 +869,9 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                     break;
                 case DepthOnlyRenderTarget depthRT:
                     ResizeRenderTarget(depthRT, width, height);
+                    break;
+                case PointLight3DShadowMap pointLightShadowMap:
+                    ResizeRenderTarget(pointLightShadowMap, width, height);
                     break;
                 default:
                     throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported for resizing.");
@@ -910,6 +965,29 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.BindTexture(TextureTarget.Texture2D, 0);
         }
 
+        private void ResizeRenderTarget(PointLight3DShadowMap renderTarget, int width, int height)
+        {
+            if (renderTarget.Size.X == width && renderTarget.Size.Y == height)
+            {
+                return;
+            }
+            renderTarget.Size = new Vector2i(width, height);
+
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, renderTarget.TextureId);
+            GL.TexImage3D(
+                TextureTarget.TextureCubeMapArray,
+                0,
+                PixelInternalFormat.DepthComponent,
+                width,
+                height,
+                renderTarget.MaxLights * 6,
+                0,
+                PixelFormat.DepthComponent,
+                PixelType.Float,
+                IntPtr.Zero);
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
+        }
+
         public void BlitRenderTarget(MSAARenderTarget2D renderTarget)
         {
             var currentFramebuffer = GetCurrentRenderTargetID();
@@ -922,59 +1000,6 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, renderTarget.TextureFbo);
             GL.BlitFramebuffer(0, 0, renderTarget.Width, renderTarget.Height, 0, 0, renderTarget.Width, renderTarget.Height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
             this.BindRenderTarget(currentFramebuffer, true);
-        }
-
-        public byte[] ReadPixels(IRenderTarget renderTarget)
-        {
-            switch (renderTarget)
-            {
-                case RenderTarget2D rt2D:
-                    return ReadPixels(rt2D);
-                case MSAARenderTarget2D msaaRT:
-                    return ReadPixels(msaaRT);
-                case CascadedShadowMap csm:
-                    return ReadPixels(csm);
-                case DepthOnlyRenderTarget depthRT:
-                    return ReadPixels(depthRT);
-                default:
-                    throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported for reading pixels.");
-            }
-        }
-
-        private byte[] ReadPixels(RenderTarget2D renderTarget)
-        {
-            this.BindRenderTarget(renderTarget.FramebufferId);
-            byte[] pixelData = new byte[renderTarget.Width * renderTarget.Height * 4];
-            GL.ReadPixels(0, 0, renderTarget.Width, renderTarget.Height, PixelFormat.Rgba, PixelType.UnsignedByte, pixelData);
-            this.BindRenderTarget(0);
-            return pixelData;
-        }
-
-        private byte[] ReadPixels(MSAARenderTarget2D renderTarget)
-        {
-            this.BindRenderTarget(renderTarget.FramebufferId);
-            byte[] pixelData = new byte[renderTarget.Width * renderTarget.Height * 4];
-            GL.ReadPixels(0, 0, renderTarget.Width, renderTarget.Height, PixelFormat.Rgba, PixelType.UnsignedByte, pixelData);
-            this.BindRenderTarget(0);
-            return pixelData;
-        }
-
-        private byte[] ReadPixels(CascadedShadowMap renderTarget)
-        {
-            this.BindRenderTarget(renderTarget.FramebufferId);
-            byte[] pixelData = new byte[renderTarget.Width * renderTarget.Height * renderTarget.GetCascadeCount() * sizeof(float)];
-            GL.ReadPixels(0, 0, renderTarget.Width, renderTarget.Height, PixelFormat.DepthComponent, PixelType.Float, pixelData);
-            this.BindRenderTarget(0);
-            return pixelData;
-        }
-
-        private byte[] ReadPixels(DepthOnlyRenderTarget renderTarget)
-        {
-            this.BindRenderTarget(renderTarget.FramebufferId);
-            byte[] pixelData = new byte[renderTarget.Width * renderTarget.Height * sizeof(float)];
-            GL.ReadPixels(0, 0, renderTarget.Width, renderTarget.Height, PixelFormat.DepthComponent, PixelType.Float, pixelData);
-            this.BindRenderTarget(0);
-            return pixelData;
         }
 
         public void DisposeRenderTarget(IRenderTarget renderTarget)
@@ -992,6 +1017,9 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                     break;
                 case DepthOnlyRenderTarget depthRT:
                     DisposeRenderTarget(depthRT);
+                    break;
+                case PointLight3DShadowMap pointLightShadowMap:
+                    DisposeRenderTarget(pointLightShadowMap);
                     break;
                 default:
                     throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported for disposal.");
@@ -1036,6 +1064,14 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.DeleteTexture(renderTarget.DepthTextureId);
             renderTarget.FramebufferId = 0;
             renderTarget.DepthTextureId = 0;
+        }
+
+        private void DisposeRenderTarget(PointLight3DShadowMap renderTarget)
+        {
+            GL.DeleteFramebuffer(renderTarget.FramebufferId);
+            GL.DeleteTexture(renderTarget.TextureId);
+            renderTarget.FramebufferId = 0;
+            renderTarget.TextureId = 0;
         }
 
         public void LoadTexture(Texture texture)
@@ -2222,6 +2258,16 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             var unit = TextureUnit.Texture0 + textureUnit;
             GL.ActiveTexture(unit);
             GL.BindTexture(TextureTarget.Texture2DArray, value);
+            GL.Uniform1(locationId, textureUnit);
+            GL.ActiveTexture(TextureUnit.Texture0);
+        }
+
+        public void PrepareShaderCubemapArrayTexture(String location, int textureUnit, int value)
+        {
+            var locationId = GetUniformLocation(_currentProgram, location);
+            var unit = TextureUnit.Texture0 + textureUnit;
+            GL.ActiveTexture(unit);
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, value);
             GL.Uniform1(locationId, textureUnit);
             GL.ActiveTexture(TextureUnit.Texture0);
         }

@@ -1,21 +1,22 @@
 ﻿using LibGFX.Graphics;
 using LibGFX.Graphics.Animation3D;
+using LibGFX.Graphics.Lights;
+using LibGFX.Graphics.Shader;
+using LibGFX.Math;
+using OpenTK.Mathematics;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using LibGFX.Math;
-using OpenTK.Mathematics;
-using System.Diagnostics;
-using LibGFX.Graphics.Shader;
 
 namespace LibGFX.Core.GameElements
 {
     /// <summary>
     /// An animated 3D model game element
     /// </summary>
-    public class AnimatedModel : GameElement
+    public class AnimatedModel : GameElement, ICascadedShadowCaster
     {
         /// <summary>
         /// Shader used for rendering the animated model
@@ -160,28 +161,20 @@ namespace LibGFX.Core.GameElements
             }
         }
 
-        /// <summary>
-        /// Renders the shadow of the animated model
-        /// </summary>
-        /// <param name="scene"></param>
-        /// <param name="viewport"></param>
-        /// <param name="renderer"></param>
-        public override void RenderShadow(BaseScene scene, Viewport viewport, IRenderDevice renderer)
+        public void RenderCascadedShadows(IRenderDevice renderer, Viewport viewport, DirectionalLight3D directionalLight)
         {
-            if(this.Visible)
+            if (this.Visible)
             {
-                base.RenderShadow(scene, viewport, renderer);
                 var transform = this.GetWorldTransform();
                 var shader = renderer.GetRenderShader("AnimatedDepthMeshShader");
 
-                using(shader.Begin(renderer))
+                using (shader.Begin(renderer))
                 {
                     renderer.PrepareShader("finalBonesMatrices", true, Animator.FinalBoneMatrices.ToArray());
                     foreach (var meshMaterialPair in _model.Meshes)
                     {
                         var mesh = meshMaterialPair.Mesh;
                         renderer.DrawMesh(transform, mesh);
-                        scene.RenderStats.IncrementDrawCalls();
                     }
                 }
             }

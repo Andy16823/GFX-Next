@@ -26,6 +26,16 @@ namespace LibGFX.Graphics.Lights
         public Vector4 Specular;
     }
 
+    public enum PointLightFace
+    {
+        PositiveX = 0,
+        NegativeX = 1,
+        PositiveY = 2,
+        NegativeY = 3,
+        PositiveZ = 4,
+        NegativeZ = 5
+    }
+
     /// <summary>
     /// Represents a point light in the scene.
     /// </summary>
@@ -70,6 +80,17 @@ namespace LibGFX.Graphics.Lights
         /// Determines whether this light casts shadows. If true, the light will contribute to shadow rendering and will require a shadow map to be generated.
         /// </summary>
         public override bool CastsShadows { get; set; }
+
+        /// <summary>
+        /// Gets the far plane distance for the light's shadow map. 
+        /// This value is used to determine the maximum distance at which shadows are rendered for this light.
+        /// </summary>
+        public float FarPlane { get => Range; }
+
+        /// <summary>
+        /// Index of the shadow map layer
+        /// </summary>
+        public int ShadowMapIndex { get; set; } = -1;
 
         // light intensity
         private float _intensity;
@@ -139,8 +160,8 @@ namespace LibGFX.Graphics.Lights
         {
             return new PointLight3DData()
             {
-                Position = new Vector4(Position, 1.0f),
-                ConstantLinearQuadratic = new Vector4(Constant, Linear, Quadratic, 0.0f),
+                Position = new Vector4(Position, Range),
+                ConstantLinearQuadratic = new Vector4(Constant, Linear, Quadratic, ShadowMapIndex),
                 Ambient = Ambient,
                 Diffuse = Color * Intensity,
                 Specular = Specular
@@ -180,6 +201,53 @@ namespace LibGFX.Graphics.Lights
         public override void Dispose(IRenderDevice renderer)
         {
 
+        }
+
+        public void ComputeLightView(PointLightFace face, out Matrix4 viewMatrix)
+        {
+            Vector3 lightPos = this.Position;
+            Vector3 target = Vector3.Zero;
+            Vector3 up = Vector3.UnitY;
+            switch (face)
+            {
+                case PointLightFace.PositiveX:
+                    target = lightPos + Vector3.UnitX;
+                    up = -Vector3.UnitY;
+                    break;
+
+                case PointLightFace.NegativeX:
+                    target = lightPos - Vector3.UnitX;
+                    up = -Vector3.UnitY;
+                    break;
+
+                case PointLightFace.PositiveY:
+                    target = lightPos + Vector3.UnitY;
+                    up = Vector3.UnitZ;
+                    break;
+
+                case PointLightFace.NegativeY:
+                    target = lightPos - Vector3.UnitY;
+                    up = -Vector3.UnitZ;
+                    break;
+
+                case PointLightFace.PositiveZ:
+                    target = lightPos + Vector3.UnitZ;
+                    up = -Vector3.UnitY;
+                    break;
+
+                case PointLightFace.NegativeZ:
+                    target = lightPos - Vector3.UnitZ;
+                    up = -Vector3.UnitY;
+                    break;
+            }
+            viewMatrix = Matrix4.LookAt(lightPos, target, up);
+        }
+
+        public void ComputeLightProjection(float nearPlane, out Matrix4 projectionMatrix)
+        {
+            float aspectRatio = 1.0f; // For cube maps, the aspect ratio is 1:1
+            float fov = MathHelper.DegreesToRadians(90.0f); // 90 degrees for cube maps
+            projectionMatrix = Matrix4.CreatePerspectiveFieldOfView(fov, aspectRatio, nearPlane, FarPlane);
         }
 
         /// <summary>

@@ -64,7 +64,7 @@ namespace LibGFX.Graphics.Shader
                 {
                     for(int i = 0; i < 3; ++i)
                     {
-                        gl_Position = gl_in[i].gl_Position * lightSpaceMatrices[gl_InvocationID]; // ✅
+                        gl_Position = gl_in[i].gl_Position * lightSpaceMatrices[gl_InvocationID];
                         gl_Layer = gl_InvocationID; // Set the layer for the current invocation
                         EmitVertex();
                     }

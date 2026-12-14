@@ -37,11 +37,6 @@ namespace LibGFX.Core.Behaviors
             
         }
 
-        public void OnShadowPass(BaseScene scene, Viewport viewport, IRenderDevice renderer)
-        {
-
-        }
-
         public void OnRender(BaseScene scene, Viewport viewport, IRenderDevice renderer, Camera camera)
         {
 

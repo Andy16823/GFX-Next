@@ -152,28 +152,6 @@ namespace LibGFX.Core
         }
 
         /// <summary>
-        /// Renders the shadow of the game element
-        /// </summary>
-        /// <param name="scene"></param>
-        /// <param name="viewport"></param>
-        /// <param name="renderer"></param>
-        public virtual void RenderShadow(BaseScene scene, Viewport viewport, IRenderDevice renderer)
-        {
-            if (this.Visible && this.CastShadows)
-            {
-                this.Behaviors.ForEach(b =>
-                {
-                    b.OnShadowPass(scene, viewport, renderer);
-                });
-
-                _children.ForEach(child =>
-                {
-                    child.RenderShadow(scene, viewport, renderer);
-                });
-            }
-        }
-
-        /// <summary>
         /// Updates the game element
         /// </summary>
         /// <param name="scene"></param>
