@@ -16,7 +16,7 @@ namespace LibGFX.Core.GameElements
     /// <summary>
     /// An animated 3D model game element
     /// </summary>
-    public class AnimatedModel : GameElement, ICascadedShadowCaster
+    public class AnimatedModel : GameElement, ICascadedShadowCaster, IPointLight3DShadowCaster
     {
         /// <summary>
         /// Shader used for rendering the animated model
@@ -171,6 +171,28 @@ namespace LibGFX.Core.GameElements
                 using (shader.Begin(renderer))
                 {
                     renderer.PrepareShader("finalBonesMatrices", true, Animator.FinalBoneMatrices.ToArray());
+                    foreach (var meshMaterialPair in _model.Meshes)
+                    {
+                        var mesh = meshMaterialPair.Mesh;
+                        renderer.DrawMesh(transform, mesh);
+                    }
+                }
+            }
+        }
+
+        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, PointLightFace face)
+        {
+            if (this.Visible)
+            {
+                var transform = this.GetWorldTransform();
+                var shader = renderer.GetRenderShader<AnimatedPointLightShadowShader>();
+
+                using (shader.Begin(renderer))
+                {
+                    renderer.PrepareShader("finalBonesMatrices", true, Animator.FinalBoneMatrices.ToArray());
+                    renderer.PrepareShader("lightPos", pointLight.Position);
+                    renderer.PrepareShader("farPlane", pointLight.Range);
+
                     foreach (var meshMaterialPair in _model.Meshes)
                     {
                         var mesh = meshMaterialPair.Mesh;

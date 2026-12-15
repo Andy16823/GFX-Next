@@ -81,6 +81,7 @@ namespace LibGFX.Graphics.Shader
                 uniform float farPlane;
                 uniform int castsShadows;
                 uniform int shadowDebugMode;
+                uniform samplerCubeArray pointShadowMaps;
 
                 struct DirLight {
                     vec3 direction;
@@ -141,7 +142,7 @@ namespace LibGFX.Graphics.Shader
                     return lightning;
                 }  
 
-                vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec2 texCoords)
+                vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec2 texCoords, float shadow)
                 {
                     vec3 lightPos = light.position.xyz;
                     float constant = light.constantLinearQuadratic.x;
@@ -150,6 +151,7 @@ namespace LibGFX.Graphics.Shader
                     vec3 lambient = light.ambient.xyz;
                     vec3 ldiffuse = light.diffuse.xyz;
                     vec3 lspecular = light.specular.xyz;
+                    float range = light.position.w;
 
                     vec3 lightDir = normalize(-(lightPos - fragPos));
                     // diffuse shading
@@ -159,7 +161,10 @@ namespace LibGFX.Graphics.Shader
                     float spec = pow(max(dot(viewDir, reflectDir), 0.0), material.shininess);
                     // attenuation
                     float distance = length(lightPos - fragPos);
-                    float attenuation = 1.0 / (constant + linear * distance + quadratic * (distance * distance));    
+                    float attenuation = 1.0 / (constant + linear * distance + quadratic * (distance * distance));  
+                    float rangeFade = clamp(1.0 - distance / range, 0.0, 1.0);
+                    rangeFade = rangeFade * rangeFade;
+                    attenuation *= rangeFade;
                     // combine results
                     vec3 ambient  = lambient * vec3(texture(material.textureSampler, texCoords));
                     vec3 diffuse  = ldiffuse  * diff * vec3(texture(material.textureSampler, texCoords));
@@ -167,14 +172,13 @@ namespace LibGFX.Graphics.Shader
                     ambient  *= attenuation;
                     diffuse  *= attenuation;
                     specular *= attenuation;
-                    return (ambient + diffuse + specular);
+                    return (1.0 - shadow) * (ambient + diffuse + specular);
                 } 
 
                 float ShadowCalculation(vec3 fragPosWorldSpace, vec4 fragPosViewSpace, vec3 normal, DirLight light, out vec3 debugValue) {
     
                     float depthValue = abs(fragPosViewSpace.z);
     
-                    // ✅ Default = letzter Layer (nie out of bounds)
                     int layer = cascadeCount - 1;
                     for (int i = 0; i < cascadeCount; ++i) {
                         if (depthValue < cascadePlaneDistances[i]) {
@@ -262,6 +266,22 @@ namespace LibGFX.Graphics.Shader
                     return shadow;
                 }
 
+                float calculatePointLightShadow(vec3 fragPos, vec3 lightPos, int shadowIndex, float farPlane, vec3 normal) {
+                    if (shadowIndex < 0) {
+                        return 0.0; // No shadow for this point light
+                    }
+                    vec3 fragToLight = fragPos - lightPos;
+                    float currentDepth = length(fragToLight);
+                    float closestDepth = texture(
+                        pointShadowMaps,
+                        vec4(fragToLight, float(shadowIndex))
+                    ).r;
+
+                    closestDepth *= farPlane;
+                    float bias = max(0.05 * (1.0 - dot(normalize(normal), normalize(lightPos - fragPos))), 0.005);
+                    return currentDepth - bias > closestDepth ? 1.0 : 0.0;
+                }
+
                 void main() {
                     vec2 localUV = fract(texCoord * material.uvScale);
 
@@ -282,7 +302,11 @@ namespace LibGFX.Graphics.Shader
                     }
                     vec3 result = CalcDirLight(dirLight, norm, viewDir, shadow, localUV);
                     for (int i = 0; i < pointLights.length(); i++) {
-                        result += CalcPointLight(pointLights[i], norm, position, viewDir, localUV);
+                        int shadowIndex = int(pointLights[i].constantLinearQuadratic.w);
+                        float range = pointLights[i].position.w;
+                        vec3 lightPos = pointLights[i].position.xyz;
+                        shadow = calculatePointLightShadow(position, lightPos, shadowIndex, range, norm);
+                        result += CalcPointLight(pointLights[i], norm, position, viewDir, localUV, shadow);
                     } 
 
                     float alpha = texture(material.textureSampler, localUV).a;

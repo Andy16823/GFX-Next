@@ -79,6 +79,7 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             RegisterRenderShader("InstancedShader3DArray", new InstancedShader3DArray());
             RegisterRenderShader("PointLightShadowShader", new PointLightShadowShader());
             RegisterRenderShader("InstancedPointLightShadowShader", new InstancedPointLightShadowShader());
+            RegisterRenderShader("AnimatedPointLightShadowShader", new AnimatedPointLightShadowShader());
             foreach (RenderShader program in _programs.Values)
             {
                 program.Init(this);
