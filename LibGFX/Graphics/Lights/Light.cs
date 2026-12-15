@@ -45,16 +45,6 @@ namespace LibGFX.Graphics.Lights
         public virtual float Intensity { get; set; }
 
         /// <summary>
-        /// The range of the light.
-        /// </summary>
-        public IRenderTarget ShadowMap { get; set; }
-
-        /// <summary>
-        /// The size of the shadow map in pixels.
-        /// </summary>
-        public Vector2i ShadowMapSize { get; set; } = new Vector2i(2048);
-
-        /// <summary>
         /// Initializes the light with the given renderer.
         /// </summary>
         /// <param name="renderer"></param>
@@ -86,8 +76,6 @@ namespace LibGFX.Graphics.Lights
             Utils.SerializeVec3(Position, writer);
             writer.WritePropertyName("Intensity");
             writer.WriteValue(Intensity);
-            writer.WritePropertyName("ShadowMapSize");
-            Utils.SerializeVec2i(ShadowMapSize, writer);
             callback?.Invoke(writer);
             writer.WriteEndObject();
         }
@@ -100,7 +88,6 @@ namespace LibGFX.Graphics.Lights
             this.Color = Utils.DeserializeVec4(obj.Value<JObject>("Color"));
             this.Position = Utils.DeserializeVec3(obj.Value<JObject>("Position"));
             this.Intensity = obj.Value<float?>("Intensity") ?? 1.0f;
-            this.ShadowMapSize = Utils.DeserializeVec2i(obj.Value<JObject>("ShadowMapSize"));
 
             // Register in context
             serializationContext.SetValue<Light>(ID.ToString(), this);

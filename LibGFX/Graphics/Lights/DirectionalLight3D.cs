@@ -41,6 +41,16 @@ namespace LibGFX.Graphics.Lights
         /// </summary>
         public float Bias { get; set; } = 0.005f;
 
+        /// <summary>
+        /// The range of the light.
+        /// </summary>
+        public CascadedShadowMap ShadowMap { get; set; }
+
+        /// <summary>
+        /// The size of the shadow map in pixels.
+        /// </summary>
+        public Vector2i ShadowMapSize { get; set; } = new Vector2i(2048);
+
         /// <summary>0 = normal rendering, 1 = cascade index, 2 = projected light coordinates, 3 = fragment and sampled depths.</summary>
         public int ShadowDebugMode { get; set; } = 0;
 
@@ -84,13 +94,12 @@ namespace LibGFX.Graphics.Lights
         public override void Init(IRenderDevice renderer)
         {
             // Create a shadow map render target for the directional light
-            var csm = new CascadedShadowMap(this.ShadowMapSize.X, this.ShadowMapSize.Y);
-            this.ShadowMap = csm;
+            this.ShadowMap = new CascadedShadowMap(this.ShadowMapSize.X, this.ShadowMapSize.Y);
             renderer.CreateRenderTarget(this.ShadowMap as CascadedShadowMap);
 
             // Create a uniform buffer to hold the light space matrices for each cascade level
             _lightMatrixBuffer = renderer.CreateBuffer();
-            var matrixSize = csm.GetCascadeCount() * Marshal.SizeOf<Matrix4>();
+            var matrixSize = this.ShadowMap.GetCascadeCount() * Marshal.SizeOf<Matrix4>();
             renderer.SetBufferSize(_lightMatrixBuffer, matrixSize, GFXBufferTarget.UniformBuffer, GFXBufferUsageHint.DynamicDraw);
         }
 

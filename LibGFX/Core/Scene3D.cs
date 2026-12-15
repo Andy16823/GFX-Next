@@ -348,12 +348,6 @@ namespace LibGFX.Core
                 return;
             }
 
-            var csm = light.ShadowMap as CascadedShadowMap;
-            if(csm == null)
-            {
-                return;
-            }
-
             OnShadowPassStart?.Invoke(this, viewport, renderer, camera);
 
             light.ComputeLightSpaceMatrix(camera, viewport);
@@ -365,7 +359,7 @@ namespace LibGFX.Core
 
                 using (light.ShadowMap.Begin(renderer))
                 {
-                    renderer.SetViewport(new Viewport(csm.Width, csm.Height));
+                    renderer.SetViewport(new Viewport(light.ShadowMap.Width, light.ShadowMap.Height));
                     renderer.Clear(GFXClearFlags.Depth);
                     renderer.EnableDepthTest();
                     renderer.SetCullMode(GFXCullMode.Front);
