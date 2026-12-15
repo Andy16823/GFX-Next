@@ -84,7 +84,7 @@ namespace LibGFX.Core
             this.InitialLights(renderer);
 
             // Create the point light shadow map and bake shadows for point lights that cast shadows
-            _pointLightShadows = new PointLight3DShadowMap(this.PointLights.Count(pl => pl.ShadowCastType != ShadowCastType.None));
+            _pointLightShadows = new PointLight3DShadowMap(this.PointLights.Count(pl => pl.ShadowMode != PointLight3DShadowMode.None));
             renderer.CreateRenderTarget(_pointLightShadows);
             BakePointLightShadows(renderer);
 
@@ -147,7 +147,7 @@ namespace LibGFX.Core
 
                 foreach (var pointLight in this.PointLights)
                 {
-                    if (pointLight.ShadowCastType == ShadowCastType.None) continue;
+                    if (pointLight.ShadowMode == PointLight3DShadowMode.None) continue;
                     pointLight.ShadowMapIndex = index;
                     index++;
 
@@ -198,8 +198,8 @@ namespace LibGFX.Core
                 foreach (var pointLight in this.PointLights)
                 {
                     if (pointLight.ShadowMapIndex != -1 &&
-                        pointLight.ShadowCastType == ShadowCastType.Dynamic &&
-                        pointLight.CullState == PointLight3DCullState.NotCulled)
+                        pointLight.ShadowMode == PointLight3DShadowMode.Dynamic &&
+                        pointLight.CullingState == PointLight3DCullingState.NotCulled)
                     {
                         Matrix4 lightProjection;
                         pointLight.ComputeLightProjection(0.1f, out lightProjection);
@@ -260,12 +260,12 @@ namespace LibGFX.Core
                 var lightAABB = pointLight.GetAABB();
                 if (Frustum.ContainsAABB(frustum, lightAABB.min, lightAABB.max))
                 {
-                    pointLight.CullState = PointLight3DCullState.NotCulled;
+                    pointLight.CullingState = PointLight3DCullingState.NotCulled;
                     lightData.Add(pointLight.ToStruct());
                 }
                 else
                 {
-                    pointLight.CullState = PointLight3DCullState.Culled;
+                    pointLight.CullingState = PointLight3DCullingState.Culled;
                 }
             });
             renderer.SetVertexBufferData<PointLight3DData>(_pointLightBuffer, lightData.ToArray(), true);

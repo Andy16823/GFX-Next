@@ -26,6 +26,9 @@ namespace LibGFX.Graphics.Lights
         public Vector4 Specular;
     }
 
+    /// <summary>
+    /// The faces of a point light for shadow mapping.
+    /// </summary>
     public enum PointLightFace
     {
         PositiveX = 0,
@@ -36,14 +39,20 @@ namespace LibGFX.Graphics.Lights
         NegativeZ = 5
     }
 
-    public enum ShadowCastType
+    /// <summary>
+    /// The shadow mode of the point light. It can be None, Static or Dynamic.
+    /// </summary>
+    public enum PointLight3DShadowMode
     {
         None = 0,
         Static = 1,
         Dynamic = 2
     }
 
-    public enum PointLight3DCullState
+    /// <summary>
+    /// The culling state of the point light. It can be Culled or NotCulled.
+    /// </summary>
+    public enum PointLight3DCullingState
     {
         Culled = 0,
         NotCulled = 1
@@ -84,9 +93,15 @@ namespace LibGFX.Graphics.Lights
         /// </summary>
         public Vector4 Specular { get; set; }
 
-        public ShadowCastType ShadowCastType { get; set; } = ShadowCastType.Static;
+        /// <summary>
+        /// The shadow mode of the light. It can be None, Static or Dynamic.
+        /// </summary>
+        public PointLight3DShadowMode ShadowMode { get; set; } = PointLight3DShadowMode.Static;
 
-        public PointLight3DCullState CullState { get; set; } = PointLight3DCullState.NotCulled;
+        /// <summary>
+        /// The culling state of the light. It can be Culled or NotCulled. This is used to determine if the light should be rendered or not.
+        /// </summary>
+        public PointLight3DCullingState CullingState { get; set; } = PointLight3DCullingState.NotCulled;
 
         /// <summary>
         /// The intensity of the light.
