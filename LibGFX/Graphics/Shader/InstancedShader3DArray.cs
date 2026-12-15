@@ -144,8 +144,7 @@ namespace LibGFX.Graphics.Shader
                     // attenuation
                     float distance = length(lightPos - fragPos);
                     float attenuation = 1.0 / (constant + linear * distance + quadratic * (distance * distance));
-                    float rangeFade = clamp(1.0 - distance / range, 0.0, 1.0);
-                    rangeFade = rangeFade * rangeFade;
+                    float rangeFade = 1.0 - smoothstep(range * 0.7, range, distance);
                     attenuation *= rangeFade;
                     // combine results
                     vec3 ambient  = lambient * vec3(texture(textureArraySampler, vec3(texCoord, textureIndex)));
@@ -154,7 +153,7 @@ namespace LibGFX.Graphics.Shader
                     ambient  *= attenuation;
                     diffuse  *= attenuation;
                     specular *= attenuation;
-                    return (1.0 - shadow) * (ambient + diffuse + specular);
+                    return ambient + (1.0 - shadow) * (diffuse + specular);
                 } 
 
                 float ShadowCalculation(vec3 fragPosWorldSpace, vec4 fragPosViewSpace, vec3 normal, DirLight light, out vec3 debugValue) {
@@ -249,19 +248,55 @@ namespace LibGFX.Graphics.Shader
                 }
 
                 float calculatePointLightShadow(vec3 fragPos, vec3 lightPos, int shadowIndex, float farPlane, vec3 normal) {
+                    
                     if (shadowIndex < 0) {
-                        return 0.0; // No shadow for this point light
+                        return 0.0;
                     }
+
+                    const vec3 sampleOffsetDirections[20] = vec3[](
+                        vec3( 1,  1,  1), vec3( 1, -1,  1),
+                        vec3(-1, -1,  1), vec3(-1,  1,  1),
+                        vec3( 1,  1, -1), vec3( 1, -1, -1),
+                        vec3(-1, -1, -1), vec3(-1,  1, -1),
+                        vec3( 1,  1,  0), vec3( 1, -1,  0),
+                        vec3(-1, -1,  0), vec3(-1,  1,  0),
+                        vec3( 1,  0,  1), vec3(-1,  0,  1),
+                        vec3( 1,  0, -1), vec3(-1,  0, -1),
+                        vec3( 0,  1,  1), vec3( 0, -1,  1),
+                        vec3( 0, -1, -1), vec3( 0,  1, -1)
+                    );
+
                     vec3 fragToLight = fragPos - lightPos;
                     float currentDepth = length(fragToLight);
-                    float closestDepth = texture(
-                        pointShadowMaps,
-                        vec4(fragToLight, float(shadowIndex))
-                    ).r;
 
-                    closestDepth *= farPlane;
-                    float bias = max(0.05 * (1.0 - dot(normalize(normal), normalize(lightPos - fragPos))), 0.005);
-                    return currentDepth - bias > closestDepth ? 1.0 : 0.0;
+                    float bias = max(
+                        0.05 * (1.0 - dot(
+                            normalize(normal),
+                            normalize(lightPos - fragPos)
+                        )),
+                        0.005
+                    );
+
+                    float diskRadius = 0.005;
+                    float shadow = 0.0;
+
+                    for (int i = 0; i < 20; ++i)
+                    {
+                        float closestDepth = texture(
+                            pointShadowMaps,
+                            vec4(
+                                fragToLight +
+                                sampleOffsetDirections[i] * diskRadius,
+                                float(shadowIndex)
+                            )
+                        ).r;
+
+                        closestDepth *= farPlane;
+
+                        shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
+                    }
+
+                    return shadow / 20.0;
                 }
 
                 void main() {
