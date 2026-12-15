@@ -47,7 +47,7 @@ namespace LibGFX.Graphics.Lights
         /// <summary>
         /// Gets or sets a value indicating whether the object casts shadows in the scene.
         /// </summary>
-        public override bool CastsShadows { get; set; } = true;
+        public bool CastsShadows { get; set; } = true;
 
         private List<Matrix4> _lightViewMatrix = new List<Matrix4>();
         private int _lightMatrixBuffer = -1;

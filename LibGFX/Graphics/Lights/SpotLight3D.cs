@@ -18,7 +18,7 @@ namespace LibGFX.Graphics.Lights
 
     public class SpotLight3D : Light
     {
-        public override bool CastsShadows { get; set; }
+        public bool CastsShadows { get; set; }
         public Vector3 Direction { get; set; }
         public float cutOff { get; set; }
 

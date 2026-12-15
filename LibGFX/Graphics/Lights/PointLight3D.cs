@@ -36,6 +36,19 @@ namespace LibGFX.Graphics.Lights
         NegativeZ = 5
     }
 
+    public enum ShadowCastType
+    {
+        None = 0,
+        Static = 1,
+        Dynamic = 2
+    }
+
+    public enum PointLight3DCullState
+    {
+        Culled = 0,
+        NotCulled = 1
+    }
+
     /// <summary>
     /// Represents a point light in the scene.
     /// </summary>
@@ -71,15 +84,14 @@ namespace LibGFX.Graphics.Lights
         /// </summary>
         public Vector4 Specular { get; set; }
 
+        public ShadowCastType ShadowCastType { get; set; } = ShadowCastType.Static;
+
+        public PointLight3DCullState CullState { get; set; } = PointLight3DCullState.NotCulled;
+
         /// <summary>
         /// The intensity of the light.
         /// </summary>
         public override float Intensity { get => _intensity; set => SetIntensity(value); }
-
-        /// <summary>
-        /// Determines whether this light casts shadows. If true, the light will contribute to shadow rendering and will require a shadow map to be generated.
-        /// </summary>
-        public override bool CastsShadows { get; set; }
 
         /// <summary>
         /// Gets the far plane distance for the light's shadow map. 

@@ -84,7 +84,7 @@ namespace LibGFX.Core
             this.InitialLights(renderer);
 
             // Create the point light shadow map and bake shadows for point lights that cast shadows
-            _pointLightShadows = new PointLight3DShadowMap(this.PointLights.Count(pl => pl.CastsShadows));
+            _pointLightShadows = new PointLight3DShadowMap(this.PointLights.Count(pl => pl.ShadowCastType != ShadowCastType.None));
             renderer.CreateRenderTarget(_pointLightShadows);
             BakePointLightShadows(renderer);
 
@@ -147,7 +147,7 @@ namespace LibGFX.Core
 
                 foreach (var pointLight in this.PointLights)
                 {
-                    if (!pointLight.CastsShadows) continue;
+                    if (pointLight.ShadowCastType == ShadowCastType.None) continue;
                     pointLight.ShadowMapIndex = index;
                     index++;
 
@@ -179,6 +179,69 @@ namespace LibGFX.Core
             }
         }
 
+        private void UpdatePointLightShadowmaps(IRenderDevice renderer)
+        {
+            // Define the viewport for rendering point light shadows
+            var viewport = new Viewport(_pointLightShadows.Size.X, _pointLightShadows.Size.Y);
+            var oldvp = renderer.GetViewport();
+            var oldCullMode = renderer.GetCullMode();
+            var depthTestEnabled = renderer.IsDepthTestEnabled();
+
+            // Set the render state for shadow map rendering
+            renderer.SetViewport(viewport);
+            renderer.EnableDepthTest();
+            renderer.SetCullMode(GFXCullMode.Front);
+
+            using(_pointLightShadows.Begin(renderer))
+            {
+                // Iterate through each point light and render its shadow map if it is dynamic and not culled
+                foreach (var pointLight in this.PointLights)
+                {
+                    if (pointLight.ShadowMapIndex != -1 &&
+                        pointLight.ShadowCastType == ShadowCastType.Dynamic &&
+                        pointLight.CullState == PointLight3DCullState.NotCulled)
+                    {
+                        Matrix4 lightProjection;
+                        pointLight.ComputeLightProjection(0.1f, out lightProjection);
+
+                        for (int j = 0; j < 6; j++)
+                        {
+                            Matrix4 lightViewMatrix;
+                            pointLight.ComputeLightView((PointLightFace)j, out lightViewMatrix);
+
+                            // Set the render target to the appropriate layer of the point light shadow map in order to clear
+                            // only the depth buffer for that layer and avoid clearing the entire shadow map
+                            renderer.SetRenderTargetDepthLayer(_pointLightShadows, _pointLightShadows.TextureId, pointLight.ShadowMapIndex * 6 + j);
+                            renderer.Clear(GFXClearFlags.Depth);
+
+                            renderer.SetProjectionMatrix(lightProjection);
+                            renderer.SetViewMatrix(lightViewMatrix);
+
+                            // Render the shadow caster for the current point light face
+                            this.ForEachElement(e =>
+                            {
+                                if (e.Visible && e is IPointLight3DShadowCaster shadowCaster)
+                                {
+                                    shadowCaster.RenderPointLightShadow(renderer, viewport, pointLight, (PointLightFace)j);
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+
+            renderer.SetCullMode(oldCullMode);
+            if (depthTestEnabled)
+            {
+                renderer.EnableDepthTest();
+            }
+            else
+            {
+                renderer.DisableDepthTest();
+            }
+            renderer.SetViewport(oldvp);
+        }
+
         private void DisposeLights(IRenderDevice renderer)
         {
             renderer.DisposeRenderTarget(_pointLightShadows);
@@ -197,7 +260,12 @@ namespace LibGFX.Core
                 var lightAABB = pointLight.GetAABB();
                 if (Frustum.ContainsAABB(frustum, lightAABB.min, lightAABB.max))
                 {
+                    pointLight.CullState = PointLight3DCullState.NotCulled;
                     lightData.Add(pointLight.ToStruct());
+                }
+                else
+                {
+                    pointLight.CullState = PointLight3DCullState.Culled;
                 }
             });
             renderer.SetVertexBufferData<PointLight3DData>(_pointLightBuffer, lightData.ToArray(), true);
@@ -218,6 +286,9 @@ namespace LibGFX.Core
 
             this.CullLights(viewport, renderer, camera);
             AfterLightCulling?.Invoke(this, viewport, renderer, camera);
+
+            // Update dynamic point light shadow maps if necessary
+            UpdatePointLightShadowmaps(renderer);
 
             var dephTest = renderer.IsDepthTestEnabled();
 

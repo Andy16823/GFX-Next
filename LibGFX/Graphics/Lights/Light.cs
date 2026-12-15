@@ -55,11 +55,6 @@ namespace LibGFX.Graphics.Lights
         public Vector2i ShadowMapSize { get; set; } = new Vector2i(2048);
 
         /// <summary>
-        /// Determines whether this light casts shadows. If true, the light will contribute to shadow rendering and will require a shadow map to be generated.
-        /// </summary>
-        public abstract bool CastsShadows { get; set; }
-
-        /// <summary>
         /// Initializes the light with the given renderer.
         /// </summary>
         /// <param name="renderer"></param>

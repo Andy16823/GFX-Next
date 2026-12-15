@@ -16,11 +16,6 @@ namespace LibGFX.Graphics.Lights
     public class DirectionalLight2D : Light
     {
         /// <summary>
-        /// Determines whether this light casts shadows. If true, the light will contribute to shadow rendering and will require a shadow map to be generated.
-        /// </summary>
-        public override bool CastsShadows { get; set; }
-
-        /// <summary>
         /// Initializes a new instance of the DirectionalLight2D class.
         /// </summary>
         public DirectionalLight2D()
