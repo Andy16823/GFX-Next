@@ -43,7 +43,7 @@ namespace LibGFX.Graphics.Renderer.OpenGL
         /// <param name="hint"></param>
         /// <returns></returns>
         /// <exception cref="ArgumentOutOfRangeException"></exception>
-        internal static PixelInternalFormat ToGL(GFXColorFormatHint hint) => hint switch
+        internal static PixelInternalFormat ToInternalFormat(GFXColorFormatHint hint) => hint switch
         {
             GFXColorFormatHint.R8 => PixelInternalFormat.R8,
             GFXColorFormatHint.RG8 => PixelInternalFormat.Rg8,

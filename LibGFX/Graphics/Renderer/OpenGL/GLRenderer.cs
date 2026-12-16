@@ -676,6 +676,9 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                 case PointLight3DShadowMap pointLightShadowMap:
                     CreateRenderTarget(pointLightShadowMap);
                     break;
+                case CubemapRenderTarget cubemapRT:
+                    CreateRenderTarget(cubemapRT);
+                    break;
                 default:
                     throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported.");
             }
@@ -787,6 +790,7 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                 System.Diagnostics.Debug.WriteLine("Successfully created framebuffer for cascaded shadow map.");
             }
             this.BindRenderTarget(0);
+            GL.BindTexture(TextureTarget.Texture2DArray, 0);
 
             renderTarget.FramebufferId = framebuffer;
             renderTarget.TextureId = lightDepthMaps;
@@ -851,9 +855,51 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                 throw new Exception("Failed to create framebuffer for point light 3D shadow map.");
             }
             this.BindRenderTarget(0);
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
 
             renderTarget.TextureId = textureId;
             renderTarget.FramebufferId = framebufferId;
+        }
+
+        private void CreateRenderTarget(CubemapRenderTarget renderTarget)
+        {
+            var textureId = GL.GenTexture();
+            PixelInternalFormat internalFormat = GLMappings.ToInternalFormat(renderTarget.InternalFormat);
+            PixelFormat pixelFormat = GLMappings.ToPixelFormat(renderTarget.ColorFormat);
+            PixelType pixelType = GLMappings.ToPixelType(renderTarget.InternalFormat);
+
+            GL.BindTexture(TextureTarget.TextureCubeMap, textureId);
+
+            for(int i = 0; i < 6; i++)
+            {
+                GL.TexImage2D(TextureTarget.TextureCubeMapPositiveX + i, 0, internalFormat, renderTarget.Size.X, renderTarget.Size.Y, 0, pixelFormat, pixelType, IntPtr.Zero);
+            }
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
+
+            var depthBufferId = GL.GenRenderbuffer();
+            GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, depthBufferId);
+            GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, OpenTK.Graphics.OpenGL4.RenderbufferStorage.DepthComponent24, renderTarget.Size.X, renderTarget.Size.Y);
+
+            var framebufferId = GL.GenFramebuffer();
+            this.BindRenderTarget(framebufferId);
+            GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.TextureCubeMapPositiveX, textureId, 0);
+            GL.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, RenderbufferTarget.Renderbuffer, depthBufferId);
+            GL.DrawBuffer(DrawBufferMode.ColorAttachment0);
+            if (GL.CheckFramebufferStatus(FramebufferTarget.Framebuffer) != FramebufferErrorCode.FramebufferComplete)
+            {
+                throw new Exception("Failed to create framebuffer for cubemap render target.");
+            }
+
+            this.BindRenderTarget(0);
+            GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
+            GL.BindTexture(TextureTarget.TextureCubeMap, 0);
+            renderTarget.TextureId = textureId;
+            renderTarget.FramebufferId = framebufferId;
+            renderTarget.DepthBufferId = depthBufferId;
         }
 
         public void ResizeRenderTarget(IRenderTarget renderTarget, int width, int height)
@@ -874,6 +920,9 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                     break;
                 case PointLight3DShadowMap pointLightShadowMap:
                     ResizeRenderTarget(pointLightShadowMap, width, height);
+                    break;
+                case CubemapRenderTarget cubemapRT:
+                    ResizeRenderTarget(cubemapRT, width, height);
                     break;
                 default:
                     throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported for resizing.");
@@ -990,6 +1039,34 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
         }
 
+        private void ResizeRenderTarget(CubemapRenderTarget renderTarget, int width, int height)
+        {
+            // Check if the size is already correct
+            if (renderTarget.Size.X == width && renderTarget.Size.Y == height)
+            {
+                return;
+            }
+            renderTarget.Size = new Vector2i(width, height);
+
+            // Map the internal format, pixel format, and pixel type based on the render target's internal format and color format
+            PixelInternalFormat internalFormat = GLMappings.ToInternalFormat(renderTarget.InternalFormat);
+            PixelFormat pixelFormat = GLMappings.ToPixelFormat(renderTarget.ColorFormat);
+            PixelType pixelType = GLMappings.ToPixelType(renderTarget.InternalFormat);
+
+            // Resize the cubemap texture
+            GL.BindTexture(TextureTarget.TextureCubeMap, renderTarget.TextureId);
+            for (int i = 0; i < 6; i++)
+            {
+                GL.TexImage2D(TextureTarget.TextureCubeMapPositiveX + i, 0, internalFormat, renderTarget.Size.X, renderTarget.Size.Y, 0, pixelFormat, pixelType, IntPtr.Zero);
+            }
+            GL.BindTexture(TextureTarget.TextureCubeMap, 0);
+
+            // Resize the depth buffer
+            GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, renderTarget.DepthBufferId);
+            GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, OpenTK.Graphics.OpenGL4.RenderbufferStorage.DepthComponent24, renderTarget.Size.X, renderTarget.Size.Y);
+            GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
+        }
+
         public void BlitRenderTarget(MSAARenderTarget2D renderTarget)
         {
             var currentFramebuffer = GetCurrentRenderTargetID();
@@ -1022,6 +1099,9 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                     break;
                 case PointLight3DShadowMap pointLightShadowMap:
                     DisposeRenderTarget(pointLightShadowMap);
+                    break;
+                case CubemapRenderTarget cubemapRT:
+                    DisposeRenderTarget(cubemapRT);
                     break;
                 default:
                     throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported for disposal.");
@@ -1074,6 +1154,16 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.DeleteTexture(renderTarget.TextureId);
             renderTarget.FramebufferId = 0;
             renderTarget.TextureId = 0;
+        }
+
+        private void DisposeRenderTarget(CubemapRenderTarget renderTarget)
+        {
+            GL.DeleteFramebuffer(renderTarget.FramebufferId);
+            GL.DeleteTexture(renderTarget.TextureId);
+            GL.DeleteRenderbuffer(renderTarget.DepthBufferId);
+            renderTarget.FramebufferId = 0;
+            renderTarget.TextureId = 0;
+            renderTarget.DepthBufferId = 0;
         }
 
         public void LoadTexture(Texture texture)

@@ -27,19 +27,6 @@ namespace LibGFX.Graphics.Lights
     }
 
     /// <summary>
-    /// The faces of a point light for shadow mapping.
-    /// </summary>
-    public enum PointLightFace
-    {
-        PositiveX = 0,
-        NegativeX = 1,
-        PositiveY = 2,
-        NegativeY = 3,
-        PositiveZ = 4,
-        NegativeZ = 5
-    }
-
-    /// <summary>
     /// The shadow mode of the point light. It can be None, Static or Dynamic.
     /// </summary>
     public enum PointLight3DShadowMode
@@ -230,39 +217,39 @@ namespace LibGFX.Graphics.Lights
 
         }
 
-        public void ComputeLightView(PointLightFace face, out Matrix4 viewMatrix)
+        public void ComputeLightView(GFXCubeFace face, out Matrix4 viewMatrix)
         {
             Vector3 lightPos = this.Position;
             Vector3 target = Vector3.Zero;
             Vector3 up = Vector3.UnitY;
             switch (face)
             {
-                case PointLightFace.PositiveX:
+                case GFXCubeFace.PositiveX:
                     target = lightPos + Vector3.UnitX;
                     up = -Vector3.UnitY;
                     break;
 
-                case PointLightFace.NegativeX:
+                case GFXCubeFace.NegativeX:
                     target = lightPos - Vector3.UnitX;
                     up = -Vector3.UnitY;
                     break;
 
-                case PointLightFace.PositiveY:
+                case GFXCubeFace.PositiveY:
                     target = lightPos + Vector3.UnitY;
                     up = Vector3.UnitZ;
                     break;
 
-                case PointLightFace.NegativeY:
+                case GFXCubeFace.NegativeY:
                     target = lightPos - Vector3.UnitY;
                     up = -Vector3.UnitZ;
                     break;
 
-                case PointLightFace.PositiveZ:
+                case GFXCubeFace.PositiveZ:
                     target = lightPos + Vector3.UnitZ;
                     up = -Vector3.UnitY;
                     break;
 
-                case PointLightFace.NegativeZ:
+                case GFXCubeFace.NegativeZ:
                     target = lightPos - Vector3.UnitZ;
                     up = -Vector3.UnitY;
                     break;

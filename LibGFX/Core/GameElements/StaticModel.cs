@@ -145,7 +145,7 @@ namespace LibGFX.Core.GameElements
             }
         }
 
-        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, PointLightFace face)
+        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, GFXCubeFace face)
         {
             var shader = renderer.GetRenderShader<PointLightShadowShader>();
             if (shader == null)

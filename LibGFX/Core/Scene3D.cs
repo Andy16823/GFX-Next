@@ -157,7 +157,7 @@ namespace LibGFX.Core
                     for (int j = 0; j < 6; j++)
                     {
                         Matrix4 lightViewMatrix;
-                        pointLight.ComputeLightView((PointLightFace)j, out lightViewMatrix);
+                        pointLight.ComputeLightView((GFXCubeFace)j, out lightViewMatrix);
 
                         renderer.SetRenderTargetDepthLayer(_pointLightShadows, _pointLightShadows.TextureId, pointLight.ShadowMapIndex * 6 + j);
 
@@ -168,7 +168,7 @@ namespace LibGFX.Core
                         {
                             if (e.Visible && e is IPointLight3DShadowCaster shadowCaster)
                             {
-                                shadowCaster.RenderPointLightShadow(renderer, viewport, pointLight, (PointLightFace)j);
+                                shadowCaster.RenderPointLightShadow(renderer, viewport, pointLight, (GFXCubeFace)j);
                             }
                         });
                     }
@@ -207,7 +207,7 @@ namespace LibGFX.Core
                         for (int j = 0; j < 6; j++)
                         {
                             Matrix4 lightViewMatrix;
-                            pointLight.ComputeLightView((PointLightFace)j, out lightViewMatrix);
+                            pointLight.ComputeLightView((GFXCubeFace)j, out lightViewMatrix);
 
                             // Set the render target to the appropriate layer of the point light shadow map in order to clear
                             // only the depth buffer for that layer and avoid clearing the entire shadow map
@@ -222,7 +222,7 @@ namespace LibGFX.Core
                             {
                                 if (e.Visible && e is IPointLight3DShadowCaster shadowCaster)
                                 {
-                                    shadowCaster.RenderPointLightShadow(renderer, viewport, pointLight, (PointLightFace)j);
+                                    shadowCaster.RenderPointLightShadow(renderer, viewport, pointLight, (GFXCubeFace)j);
                                 }
                             });
                         }

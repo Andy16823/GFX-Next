@@ -13,6 +13,6 @@ namespace LibGFX.Graphics.Lights
         /// </summary>
         /// <param name="renderer"></param>
         /// <param name="viewport"></param>
-        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, PointLightFace face);
+        public void RenderPointLightShadow(IRenderDevice renderer, Viewport viewport, PointLight3D pointLight, GFXCubeFace face);
     }
 }

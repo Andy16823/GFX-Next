@@ -181,5 +181,15 @@ namespace LibGFX.Graphics
         MapCoherentBit = 0x80,
         MapCoherentBitExt = 0x80
     }
+
+    public enum GFXCubeFace
+    {
+        PositiveX = 0,
+        NegativeX = 1,
+        PositiveY = 2,
+        NegativeY = 3,
+        PositiveZ = 4,
+        NegativeZ = 5
+    }
 }
 
