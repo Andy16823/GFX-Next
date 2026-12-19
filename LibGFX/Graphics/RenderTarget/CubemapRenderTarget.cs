@@ -12,7 +12,6 @@ namespace LibGFX.Graphics.RenderTarget
         public int DepthBufferId { get; set; }
         public Vector2i Size { get; set; } = new Vector2i(512, 512);
         public GFXColorFormatHint InternalFormat { get; set; } = GFXColorFormatHint.RGBA;
-        public GFXColorFormatHint ColorFormat { get; set; } = GFXColorFormatHint.RGBA;
 
         public static CubemapRenderTarget CreateWithHalfFloatPixelFormat(int width, int height)
         {
@@ -20,7 +19,6 @@ namespace LibGFX.Graphics.RenderTarget
             {
                 Size = new Vector2i(width, height),
                 InternalFormat = GFXColorFormatHint.RGBA16F,
-                ColorFormat = GFXColorFormatHint.RGBA
             };
         }
 

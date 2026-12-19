@@ -314,9 +314,15 @@ namespace LibGFX.Graphics.Shader
                     }
                     vec3 result = CalcDirLight(dirLight, norm, viewDir, shadow, localUV);
                     for (int i = 0; i < pointLights.length(); i++) {
-                        int shadowIndex = int(pointLights[i].constantLinearQuadratic.w);
                         float range = pointLights[i].position.w;
                         vec3 lightPos = pointLights[i].position.xyz;
+                        
+                        float distance = length(lightPos - position);
+                        if (distance > range) {
+                            continue;
+                        }
+
+                        int shadowIndex = int(pointLights[i].constantLinearQuadratic.w);
                         shadow = calculatePointLightShadow(position, lightPos, shadowIndex, range, norm);
                         result += CalcPointLight(pointLights[i], norm, position, viewDir, localUV, shadow);
                     } 

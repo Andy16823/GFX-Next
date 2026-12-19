@@ -28,6 +28,7 @@ using System.Threading.Tasks;
 using static FreeTypeSharp.FT;
 using static FreeTypeSharp.FT_LOAD;
 using static FreeTypeSharp.FT_Render_Mode_;
+using ErrorCode = OpenTK.Graphics.OpenGL4.ErrorCode;
 
 namespace LibGFX.Graphics.Renderer.OpenGL
 {
@@ -824,26 +825,26 @@ namespace LibGFX.Graphics.Renderer.OpenGL
 
         public void CreateRenderTarget(PointLight3DShadowMap renderTarget)
         {
+            int layers = renderTarget.MaxLights * 6;
+
+            // Create a cube map array texture for depth
             var textureId = GL.GenTexture();
             GL.BindTexture(TextureTarget.TextureCubeMapArray, textureId);
-            GL.TexImage3D(
-                TextureTarget.TextureCubeMapArray, 
-                0, 
-                PixelInternalFormat.DepthComponent, 
+            GL.TexStorage3D(
+                TextureTarget3d.TextureCubeMapArray,
+                1,
+                SizedInternalFormat.DepthComponent24,
                 renderTarget.Size.X,
                 renderTarget.Size.Y,
-                renderTarget.MaxLights * 6,
-                0,
-                PixelFormat.DepthComponent,
-                PixelType.Float,
-                IntPtr.Zero);
-
+                layers
+                );
             GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
             GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
             GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
             GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
             GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
 
+            // Create a framebuffer for rendering to the cube map array
             var framebufferId = GL.GenFramebuffer();
             this.BindRenderTarget(framebufferId);
             GL.FramebufferTexture(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, textureId, 0);
@@ -854,36 +855,37 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             {
                 throw new Exception("Failed to create framebuffer for point light 3D shadow map.");
             }
+
+            // Reset bindings
             this.BindRenderTarget(0);
             GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
 
+            // Assign IDs to the render target
             renderTarget.TextureId = textureId;
             renderTarget.FramebufferId = framebufferId;
+            renderTarget.Layers = layers;
         }
 
         private void CreateRenderTarget(CubemapRenderTarget renderTarget)
         {
+            SizedInternalFormat internalFormat = GLMappings.ToSizedInternalFormat(renderTarget.InternalFormat);
+
+            // Create Texture
             var textureId = GL.GenTexture();
-            PixelInternalFormat internalFormat = GLMappings.ToInternalFormat(renderTarget.InternalFormat);
-            PixelFormat pixelFormat = GLMappings.ToPixelFormat(renderTarget.ColorFormat);
-            PixelType pixelType = GLMappings.ToPixelType(renderTarget.InternalFormat);
-
             GL.BindTexture(TextureTarget.TextureCubeMap, textureId);
-
-            for(int i = 0; i < 6; i++)
-            {
-                GL.TexImage2D(TextureTarget.TextureCubeMapPositiveX + i, 0, internalFormat, renderTarget.Size.X, renderTarget.Size.Y, 0, pixelFormat, pixelType, IntPtr.Zero);
-            }
+            GL.TexStorage2D(TextureTarget2d.TextureCubeMap, 1, internalFormat, renderTarget.Size.X, renderTarget.Size.Y);
             GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
             GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
             GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
             GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
             GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
 
+            // Create Depth Buffer
             var depthBufferId = GL.GenRenderbuffer();
             GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, depthBufferId);
-            GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, OpenTK.Graphics.OpenGL4.RenderbufferStorage.DepthComponent24, renderTarget.Size.X, renderTarget.Size.Y);
+            GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, RenderbufferStorage.DepthComponent24, renderTarget.Size.X, renderTarget.Size.Y);
 
+            // Create Framebuffer
             var framebufferId = GL.GenFramebuffer();
             this.BindRenderTarget(framebufferId);
             GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.TextureCubeMapPositiveX, textureId, 0);
@@ -894,9 +896,12 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                 throw new Exception("Failed to create framebuffer for cubemap render target.");
             }
 
+            // Reset bindings
             this.BindRenderTarget(0);
             GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
             GL.BindTexture(TextureTarget.TextureCubeMap, 0);
+
+            // Assign IDs to the render target
             renderTarget.TextureId = textureId;
             renderTarget.FramebufferId = framebufferId;
             renderTarget.DepthBufferId = depthBufferId;
@@ -1024,18 +1029,34 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             }
             renderTarget.Size = new Vector2i(width, height);
 
+            // Delete the old texture and create a new one with the updated size
+            GL.DeleteTexture(renderTarget.TextureId);
+
+            // Create a new texture for the resized render target
+            renderTarget.TextureId = GL.GenTexture();
             GL.BindTexture(TextureTarget.TextureCubeMapArray, renderTarget.TextureId);
-            GL.TexImage3D(
-                TextureTarget.TextureCubeMapArray,
-                0,
-                PixelInternalFormat.DepthComponent,
+            GL.TexStorage3D(
+                TextureTarget3d.TextureCubeMapArray,
+                1,
+                SizedInternalFormat.DepthComponent24,
                 width,
                 height,
-                renderTarget.MaxLights * 6,
-                0,
-                PixelFormat.DepthComponent,
-                PixelType.Float,
-                IntPtr.Zero);
+                renderTarget.Layers
+                );
+
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
+
+            using(renderTarget.Begin(this))
+            {
+                GL.FramebufferTexture(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, renderTarget.TextureId, 0);
+                GL.DrawBuffer(DrawBufferMode.None);
+                GL.ReadBuffer(ReadBufferMode.None);
+            }
+
             GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
         }
 
@@ -1046,25 +1067,26 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             {
                 return;
             }
-            renderTarget.Size = new Vector2i(width, height);
 
-            // Map the internal format, pixel format, and pixel type based on the render target's internal format and color format
-            PixelInternalFormat internalFormat = GLMappings.ToInternalFormat(renderTarget.InternalFormat);
-            PixelFormat pixelFormat = GLMappings.ToPixelFormat(renderTarget.ColorFormat);
-            PixelType pixelType = GLMappings.ToPixelType(renderTarget.InternalFormat);
+            // Delete the old texture
+            GL.DeleteTexture(renderTarget.TextureId);
 
-            // Resize the cubemap texture
+            renderTarget.TextureId = GL.GenTexture();
             GL.BindTexture(TextureTarget.TextureCubeMap, renderTarget.TextureId);
-            for (int i = 0; i < 6; i++)
+            GL.TexStorage2D(TextureTarget2d.TextureCubeMap, 1, GLMappings.ToSizedInternalFormat(renderTarget.InternalFormat), width, height);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMap, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
+
+            using (renderTarget.Begin(this))
             {
-                GL.TexImage2D(TextureTarget.TextureCubeMapPositiveX + i, 0, internalFormat, renderTarget.Size.X, renderTarget.Size.Y, 0, pixelFormat, pixelType, IntPtr.Zero);
+                GL.FramebufferTexture2D(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, TextureTarget.TextureCubeMapPositiveX, renderTarget.TextureId, 0);
+                GL.DrawBuffer(DrawBufferMode.ColorAttachment0);
             }
             GL.BindTexture(TextureTarget.TextureCubeMap, 0);
-
-            // Resize the depth buffer
-            GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, renderTarget.DepthBufferId);
-            GL.RenderbufferStorage(RenderbufferTarget.Renderbuffer, OpenTK.Graphics.OpenGL4.RenderbufferStorage.DepthComponent24, renderTarget.Size.X, renderTarget.Size.Y);
-            GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
+            renderTarget.Size = new Vector2i(width, height);
         }
 
         public void BlitRenderTarget(MSAARenderTarget2D renderTarget)
@@ -1079,6 +1101,57 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, renderTarget.TextureFbo);
             GL.BlitFramebuffer(0, 0, renderTarget.Width, renderTarget.Height, 0, 0, renderTarget.Width, renderTarget.Height, ClearBufferMask.ColorBufferBit, BlitFramebufferFilter.Nearest);
             this.BindRenderTarget(currentFramebuffer, true);
+        }
+
+        public void ResizeRenderTargetLayers(IRenderTarget renderTarget, int layers)
+        {
+            switch (renderTarget)
+            {
+                case PointLight3DShadowMap pointLightShadowMap:
+                    ResizeRenderTargetLayers(pointLightShadowMap, layers);
+                    break;
+                default:
+                    throw new NotSupportedException($"Render target type {renderTarget.GetType().Name} is not supported for resizing layers.");
+            }
+        }
+
+        private void ResizeRenderTargetLayers(PointLight3DShadowMap renderTarget, int layers)
+        {
+            if(layers == renderTarget.Layers)
+            {
+                return;
+            }
+
+            // Delete old texture from the render target
+            GL.DeleteTexture(renderTarget.TextureId);
+
+            // Create a new texture for the resized render target
+            renderTarget.TextureId = GL.GenTexture();
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, renderTarget.TextureId);
+            GL.TexStorage3D(
+                TextureTarget3d.TextureCubeMapArray,
+                1,
+                SizedInternalFormat.DepthComponent24,
+                renderTarget.Size.X,
+                renderTarget.Size.Y,
+                layers
+                );
+
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Nearest);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Nearest);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
+            GL.TexParameter(TextureTarget.TextureCubeMapArray, TextureParameterName.TextureWrapR, (int)TextureWrapMode.ClampToEdge);
+
+            using (renderTarget.Begin(this))
+            {
+                GL.FramebufferTexture(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, renderTarget.TextureId, 0);
+                GL.DrawBuffer(DrawBufferMode.None);
+                GL.ReadBuffer(ReadBufferMode.None);
+            }
+
+            GL.BindTexture(TextureTarget.TextureCubeMapArray, 0);
+            renderTarget.Layers = layers;
         }
 
         public void DisposeRenderTarget(IRenderTarget renderTarget)
@@ -1303,7 +1376,7 @@ namespace LibGFX.Graphics.Renderer.OpenGL
             GL.BindVertexArray(shape.VertexArray);
             GL.DrawElements(BeginMode.Triangles, shape.GetIndexCount(), DrawElementsType.UnsignedInt, 0);
             GL.BindVertexArray(0);
-            GL.BindTexture(TextureTarget.Texture2D, 0);
+            GL.BindTexture(TextureTarget.TextureCubeMap, 0);
             GL.DepthMask(true);
         }
 
@@ -1561,10 +1634,10 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                 int arrayTextureId = GL.GenTexture();
                 GL.BindTexture(TextureTarget.Texture2DArray, arrayTextureId);
                 GL.TexStorage3D(TextureTarget3d.Texture2DArray, 1, SizedInternalFormat.R8, cellWidth, cellHeight, numGlyphes);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GFXTextureWrapMode.ClampToEdge);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GFXTextureWrapMode.ClampToEdge);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-                GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
+                GL.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapS, (int) TextureWrapMode.ClampToEdge);
+                GL.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureWrapT, (int) TextureWrapMode.ClampToEdge);
+                GL.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
+                GL.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
 
                 for (int i = 0; i < numGlyphes; i++)
                 {
@@ -2400,6 +2473,16 @@ namespace LibGFX.Graphics.Renderer.OpenGL
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(mode), "Invalid cull mode.");
+            }
+        }
+
+        private static void CheckGLError(string location)
+        {
+            var error = GL.GetError();
+
+            if (error != ErrorCode.NoError)
+            {
+                Console.WriteLine($"OpenGL Error at {location}: {error}");
             }
         }
     }

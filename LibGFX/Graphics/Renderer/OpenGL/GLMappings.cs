@@ -78,6 +78,34 @@ namespace LibGFX.Graphics.Renderer.OpenGL
         };
 
         /// <summary>
+        /// Derives the OpenGL SizedInternalFormat from a GFXColorFormatHint.
+        /// </summary>
+        /// <param name="hint"></param>
+        /// <returns></returns>
+        /// <exception cref="ArgumentOutOfRangeException"></exception>
+        internal static SizedInternalFormat ToSizedInternalFormat(GFXColorFormatHint hint) => hint switch
+        {
+            GFXColorFormatHint.R8 => SizedInternalFormat.R8,
+            GFXColorFormatHint.RG8 => SizedInternalFormat.Rg8,
+            GFXColorFormatHint.RGB8 => SizedInternalFormat.Rgb8,
+            GFXColorFormatHint.RGBA8 => SizedInternalFormat.Rgba8,
+            GFXColorFormatHint.R16F => SizedInternalFormat.R16f,
+            GFXColorFormatHint.RG16F => SizedInternalFormat.Rg16f,
+            GFXColorFormatHint.RGB16F => SizedInternalFormat.Rgb16f,
+            GFXColorFormatHint.RGBA16F => SizedInternalFormat.Rgba16f,
+            GFXColorFormatHint.R32F => SizedInternalFormat.R32f,
+            GFXColorFormatHint.RG32F => SizedInternalFormat.Rg32f,
+            GFXColorFormatHint.RGB32F => SizedInternalFormat.Rgb32f,
+            GFXColorFormatHint.RGBA32F => SizedInternalFormat.Rgba32f,
+            GFXColorFormatHint.Depth16 => SizedInternalFormat.DepthComponent16,
+            GFXColorFormatHint.Depth24 => SizedInternalFormat.DepthComponent24,
+            GFXColorFormatHint.Depth32 => SizedInternalFormat.DepthComponent32,
+            GFXColorFormatHint.Depth24Stencil8 => SizedInternalFormat.Depth24Stencil8,
+            GFXColorFormatHint.Depth32FStencil8 => SizedInternalFormat.Depth32fStencil8,
+            _ => throw new ArgumentOutOfRangeException(nameof(hint), hint, null)
+        };
+
+        /// <summary>
         /// Derives the OpenGL PixelType (data type of the pixel components) from a GFXColorFormatHint.
         /// </summary>
         /// <param name="hint"></param>

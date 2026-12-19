@@ -71,6 +71,7 @@ namespace LibGFX.Graphics
         int GetUniformLocation(int program, String name);
         void CreateRenderTarget(IRenderTarget renderTarget);
         void ResizeRenderTarget(IRenderTarget renderTarget, int width, int height);
+        void ResizeRenderTargetLayers(IRenderTarget renderTarget, int layers);
         void BlitRenderTarget(MSAARenderTarget2D source);
         void DisposeRenderTarget(IRenderTarget renderTarget);
         void LoadTexture(Texture texture);

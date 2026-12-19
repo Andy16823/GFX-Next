@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AssimpNetter" Version="6.0.5" />
+    <PackageReference Include="AssimpNetter" Version="6.0.6" />
     <PackageReference Include="FreeTypeSharp" Version="3.1.0" />
     <PackageReference Include="Gfx.BulletSharp" Version="1.0.1" />
     <PackageReference Include="NAudio" Version="2.3.0" />

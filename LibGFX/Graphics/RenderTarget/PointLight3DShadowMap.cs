@@ -11,6 +11,7 @@ namespace LibGFX.Graphics.RenderTarget
         public int TextureId { get; set; }
         public int MaxLights { get; set; }
         public Vector2i Size { get; set; } = new Vector2i(1024, 1024);
+        public int Layers { get; internal set; }
 
         public PointLight3DShadowMap(int maxLights = 16)
         {

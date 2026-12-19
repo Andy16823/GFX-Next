@@ -84,7 +84,8 @@ namespace LibGFX.Core
             this.InitialLights(renderer);
 
             // Create the point light shadow map and bake shadows for point lights that cast shadows
-            _pointLightShadows = new PointLight3DShadowMap(this.PointLights.Count(pl => pl.ShadowMode != PointLight3DShadowMode.None));
+            var lightCount = this.PointLights.Count(pl => pl.ShadowMode != PointLight3DShadowMode.None);
+            _pointLightShadows = new PointLight3DShadowMap(lightCount > 0 ? lightCount : 8);
             renderer.CreateRenderTarget(_pointLightShadows);
             BakePointLightShadows(renderer);
 
